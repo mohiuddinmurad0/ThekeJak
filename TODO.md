@@ -1,0 +1,16 @@
+# ThekeJak MVP
+
+- [x] Confirm the name, inspect the GitHub repo, and create the MVP branch.
+- [x] Scaffold the Cloudflare Worker and React app. Add the three shared book templates.
+- [x] Build the landing page, template links, and editable text or Bengali audio preview.
+- [x] Add the Supabase database, private storage, Google sign-in, and order permissions.
+- [x] Build checkout, manual bKash verification, and story collection.
+- [x] Build the Admin queue, draft upload, revision and approval, and final PDF delivery.
+- [x] Verify the database rules, Worker API, and all three previews locally.
+- [x] Push the MVP branch to GitHub.
+- [x] Create the ThekeJak organization on Supabase Free.
+- [ ] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
+- [ ] Enable Google OAuth and confirm customer and admin sign-in.
+- [ ] Authorize the Cloudflare deployment and deploy the Worker on the Free plan.
+- [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
+- [ ] Check the public landing page and prepare to launch the first Reel.
