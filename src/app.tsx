@@ -81,7 +81,7 @@ function Checkout({ db, session, config }: { db: SupabaseClient | null; session:
     <p className="price">{money(config.price)} <span>ডিজিটাল PDF</span></p>
     <p>৫টা গল্প, ১০টা পর্যন্ত ছবি, একটি কভার ও একবার সংশোধন।</p>
     <Alert error={error} />
-    {db && config.paymentUrl ? session ? <form onSubmit={async (event) => {
+    {db && (config.paymentUrl || config.merchantNumber) ? session ? <form onSubmit={async (event) => {
       event.preventDefault(); setBusy(true); setError('');
       const values = new FormData(event.currentTarget);
       try {

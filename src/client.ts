@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Template } from '../shared/book.ts';
 
-export type Config = { supabaseUrl: string | null; supabaseKey: string | null; paymentUrl: string | null; price: number };
+export type Config = {
+  supabaseUrl: string | null;
+  supabaseKey: string | null;
+  paymentUrl: string | null;
+  merchantNumber: string | null;
+  price: number;
+};
 export type Draft = { orderId: string; template: Template; title: string; body: string; photo?: File; campaign: string };
 const draftKey = 'current-book';
 

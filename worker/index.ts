@@ -6,6 +6,7 @@ interface Env {
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
   BKASH_PAYMENT_URL?: string;
+  BKASH_MERCHANT_NUMBER?: string;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   PREVIEW_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
 }
@@ -78,6 +79,11 @@ function paymentUrl(raw?: string) {
       /(?:^|\.)(?:bkash\.com|bka\.sh)$/.test(url.hostname)) return url.href;
   } catch { /* payment link is optional during setup */ }
   return null;
+}
+
+function merchantNumber(raw?: string) {
+  const number = raw?.trim();
+  return number && /^01[3-9]\d{8}$/.test(number) ? number : null;
 }
 
 function getText(result: unknown, key: string) {
@@ -163,9 +169,10 @@ async function mutate(request: Request, env: Env, path: string) {
   };
   const orderId = id(input.orderId);
   const actor = { p_user_id: userId, p_order_id: orderId };
+  const acceptsPayment = paymentUrl(env.BKASH_PAYMENT_URL) || merchantNumber(env.BKASH_MERCHANT_NUMBER);
   if (path === '/api/orders') {
     if (!isTemplate(input.template)) throw new PublicError('একটি টেমপ্লেট বাছুন।');
-    if (!paymentUrl(env.BKASH_PAYMENT_URL)) throw new PublicError('পেমেন্ট চালু হলে অর্ডার নেওয়া যাবে।', 503);
+    if (!acceptsPayment) throw new PublicError('পেমেন্ট চালু হলে অর্ডার নেওয়া যাবে।', 503);
     return call('create_storybook_order', {
       p_user_id: userId, p_id: orderId, p_template: input.template, p_recipient: text(input.recipient, 120, true),
       p_gift_from: text(input.giftFrom, 120) || null, p_title: text(input.title, 160) || null,
@@ -173,7 +180,7 @@ async function mutate(request: Request, env: Env, path: string) {
     });
   }
   if (path === '/api/payments') {
-    if (!paymentUrl(env.BKASH_PAYMENT_URL)) throw new PublicError('পেমেন্ট এখনো চালু হয়নি।', 503);
+    if (!acceptsPayment) throw new PublicError('পেমেন্ট এখনো চালু হয়নি।', 503);
     const trx = text(input.transactionId, 40, true).toUpperCase();
     if (!/^[A-Z0-9]{6,40}$/.test(trx)) throw new PublicError('সঠিক bKash ট্রানজ্যাকশন আইডি দিন।');
     return call('claim_storybook_payment', { ...actor, p_txid: trx });
@@ -215,6 +222,7 @@ export default {
           supabaseUrl: configured ? env.SUPABASE_URL : null,
           supabaseKey: configured ? env.SUPABASE_PUBLISHABLE_KEY : null,
           paymentUrl: configured ? paymentUrl(env.BKASH_PAYMENT_URL) : null,
+          merchantNumber: configured ? merchantNumber(env.BKASH_MERCHANT_NUMBER) : null,
           price: PRICE,
         });
       }

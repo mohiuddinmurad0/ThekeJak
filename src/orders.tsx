@@ -190,15 +190,20 @@ export function OrderPage({ db, orderId, config, admin }: { db: SupabaseClient; 
           void action('admin/verify-payment', { transactionId: values.get('transactionId'), amount: Number(values.get('amount')) });
         }}>
           <p>কাস্টমারের TrxID <strong>{payment.transaction_id}</strong></p>
-          <p>মার্চেন্ট ড্যাশবোর্ডে দেখা ট্রানজ্যাকশনের তথ্য দিন।</p>
+          <p>নিজের bKash Merchant অ্যাপ, ড্যাশবোর্ড বা পেমেন্ট পাওয়ার SMS-এ প্রাপ্ত টাকা ও TrxID মিলিয়ে দিন।</p>
           <label>TrxID<input name="transactionId" required maxLength={40} /></label>
           <label>প্রাপ্ত টাকা<input name="amount" type="number" min={1} required /></label>
           <button className="button primary" disabled={busy}>পেমেন্ট নিশ্চিত করুন</button>
         </form> : <p>কাস্টমারের TrxID জমা দেওয়ার অপেক্ষা।</p>
           : <>
-            {config.paymentUrl ? <a className="button primary" href={config.paymentUrl} target="_blank" rel="noopener noreferrer">bKash-এ পেমেন্ট দিন ↗</a> : <p>পেমেন্ট লিংক এখনো চালু হয়নি।</p>}
+            {config.paymentUrl ? <a className="button primary" href={config.paymentUrl} target="_blank" rel="noopener noreferrer">bKash-এ পেমেন্ট দিন ↗</a>
+              : config.merchantNumber ? <>
+                <p>bKash অ্যাপ থেকে <strong>Payment</strong> বা <strong>*247#</strong> থেকে <strong>Merchant Payment</strong> বেছে নিন।</p>
+                <p>মার্চেন্ট নম্বর <strong dir="ltr">{config.merchantNumber}</strong></p>
+                <p>প্রাপকের নাম মিলিয়ে নিন। রেফারেন্স চাইলে <strong dir="ltr">{order.id.slice(0, 8).toUpperCase()}</strong> দিন।</p>
+              </> : <p>bKash পেমেন্ট এখনো চালু হয়নি।</p>}
             {payment && <p role="status">TrxID জমা হয়েছে। পেমেন্ট যাচাইয়ের পর গল্প যোগ করতে পারবেন।</p>}
-            {config.paymentUrl && <form onSubmit={event => {
+            {(config.paymentUrl || config.merchantNumber) && <form onSubmit={event => {
               event.preventDefault(); const values = new FormData(event.currentTarget);
               void action('payments', { transactionId: values.get('transactionId') });
             }}>

@@ -21,7 +21,7 @@ The landing page and editable text preview work without external accounts. Local
 
 1. Run the two SQL files in [supabase/migrations](supabase/migrations) in filename order. Use a new ThekeJak project. They create the tables, three private buckets, RLS, and transactional RPCs. Keep the `private` schema out of the exposed API schemas.
 2. Enable [Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). Configure the Google OAuth callback from the Supabase dashboard. In Supabase Auth URL Configuration, allow the local and deployed application URLs used for `/checkout`, `/orders`, and `/admin`.
-3. Copy `.dev.vars.example` to `.dev.vars` and fill the project URL, publishable key, server secret key, and bKash Business payment link. Store the production values in Cloudflare Worker secrets. The public configuration endpoint returns the Supabase URL, publishable key, and payment link only.
+3. Copy `.dev.vars.example` to `.dev.vars` and set the Supabase URL, publishable key, and server secret key. Store production values in Cloudflare Worker secrets. For payments, set `BKASH_PAYMENT_URL` to a bKash Business payment link or `BKASH_MERCHANT_NUMBER` to an active 11-digit bKash Merchant or Personal Retail Account number that customers can pay using bKash Payment. When both are configured, checkout shows the link. The public configuration endpoint includes the customer-facing payment settings and Supabase publishable key.
 4. Sign into the app once as the intended admin. Add that confirmed account from Supabase SQL Editor.
 
 ```sql
@@ -41,7 +41,7 @@ npm run deploy
 ```
 
 - Open each of the three landing links from a phone. Try a written story and a short Bengali voice note. The first page is editable and carries into checkout.
-- Use two customer accounts and one admin on the deployed installation. Verify a test order of ৳1,490 against the merchant dashboard, collect five stories, publish the draft, request one revision, publish the updated draft, approve it, then publish and download the final PDF. Use one customer account to check that it cannot read the other's drafts or files.
+- Use two customer accounts and one admin on the deployed installation. Verify a test order of ৳1,490 against the amount and TrxID in the bKash Merchant app, business dashboard, or merchant payment notification. Collect five stories, publish the draft, request one revision, publish the updated draft, approve it, then publish and download the final PDF. Use one customer account to check that it cannot read the other's drafts or files.
 - The admin assembles the final book outside the app, then uploads the draft and final PDFs. Customer media goes directly to private Supabase Storage. Previews retain the picture and edited story in the browser until order material is uploaded.
 - Link a Family Reel directly to `/create/family?utm_campaign=family_reel_01`. Show an old photograph for four seconds, play a short voice clip, then show the resulting page and the button to try it.
 

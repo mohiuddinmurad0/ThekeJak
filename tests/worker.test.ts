@@ -60,3 +60,50 @@ test('public config does not disclose the server key', async () => {
   assert.ok(!body.includes('must_not_leak'));
   assert.equal(JSON.parse(body).paymentUrl, null);
 });
+
+test('merchant-number checkout works without a hosted payment link', async (t) => {
+  const base = 'https://thekejak.example';
+  const userId = '10000000-0000-4000-8000-000000000001';
+  const orderId = '20000000-0000-4000-8000-000000000001';
+  const env = {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_SECRET_KEY: 'sb_secret_test',
+    BKASH_MERCHANT_NUMBER: ' 01900000000 ',
+  };
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    assert.equal(url.origin, env.SUPABASE_URL);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: userId, is_anonymous: false });
+    calls.push(url.pathname);
+    const body = await request.json() as Record<string, unknown>;
+    assert.equal(body.p_user_id, userId);
+    if (url.pathname === '/rest/v1/rpc/create_storybook_order') {
+      assert.equal(body.p_id, orderId);
+      return Response.json(orderId);
+    }
+    assert.equal(body.p_order_id, orderId);
+    assert.equal(body.p_txid, 'TESTBK123');
+    return Response.json(null);
+  });
+
+  const config = await worker.fetch(new Request(base + '/api/config'), env);
+  assert.deepEqual(await config.json(), {
+    supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY,
+    paymentUrl: null, merchantNumber: '01900000000', price: 1490,
+  });
+
+  const post = (path: string, body: object, settings = env) => worker.fetch(new Request(base + '/api/' + path, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json', Authorization: 'Bearer test-user' },
+    body: JSON.stringify({ orderId, ...body }),
+  }), settings);
+  const checkout = { template: 'family', recipient: 'Test recipient', body: 'একটি স্মৃতি।' };
+  const invalid = { ...env, BKASH_MERCHANT_NUMBER: '*247#' };
+  assert.equal((await post('orders', checkout, invalid)).status, 503);
+  assert.equal((await post('payments', { transactionId: 'testbk123' }, invalid)).status, 503);
+  assert.equal((await post('orders', checkout)).status, 200);
+  assert.equal((await post('payments', { transactionId: 'testbk123' })).status, 200);
+  assert.deepEqual(calls, ['/rest/v1/rpc/create_storybook_order', '/rest/v1/rpc/claim_storybook_payment']);
+});
