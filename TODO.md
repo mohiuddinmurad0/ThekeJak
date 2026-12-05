@@ -8,5 +8,9 @@
 - [x] Build the Admin queue, draft upload, revision and approval, and final PDF delivery.
 - [x] Verify the database rules, Worker API, and all three previews locally.
 - [x] Push the MVP branch to GitHub.
-- [ ] Connect live Supabase, Google OAuth, Cloudflare, and the bKash payment link.
-- [ ] Test with two customer accounts and one admin, then publish the landing page and first Reel.
+- [x] Create the ThekeJak organization on Supabase Free.
+- [ ] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
+- [ ] Enable Google OAuth and confirm customer and admin sign-in.
+- [ ] Authorize the Cloudflare deployment and deploy the Worker on the Free plan.
+- [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
+- [ ] Check the public landing page and prepare to launch the first Reel.
