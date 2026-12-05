@@ -18,5 +18,5 @@
 - [x] Configure the ThekeJak Google OAuth client and verify the live testing account can sign in, reload, and reach its order list.
 - [x] Publish the [privacy policy](https://thekejak.murad-stepup.workers.dev/privacy.html), verify the Google OAuth branding, and move sign-in to Production. Verify the live Google redirect with a fresh session.
 - [x] Verify the owner’s Google session can open the live admin panel and load the order queue.
-- [ ] Configure an active bKash Merchant or PRA number or a bKash Business payment link, then verify a live test order through final PDF delivery.
+- [ ] Configure the receiving account for direct bank transfer or bKash, then verify a live test order through final PDF delivery.
 - [ ] Prepare to launch the first Reel.

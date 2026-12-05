@@ -92,7 +92,7 @@ test('merchant-number checkout works without a hosted payment link', async (t) =
   const config = await worker.fetch(new Request(base + '/api/config'), env);
   assert.deepEqual(await config.json(), {
     supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY,
-    paymentUrl: null, merchantNumber: '01900000000', price: 1490,
+    paymentUrl: null, merchantNumber: '01900000000', bankTransferEnabled: false, price: 1490,
   });
 
   const post = (path: string, body: object, settings = env) => worker.fetch(new Request(base + '/api/' + path, {
@@ -106,4 +106,71 @@ test('merchant-number checkout works without a hosted payment link', async (t) =
   assert.equal((await post('orders', checkout)).status, 200);
   assert.equal((await post('payments', { transactionId: 'testbk123' })).status, 200);
   assert.deepEqual(calls, ['/rest/v1/rpc/create_storybook_order', '/rest/v1/rpc/claim_storybook_payment']);
+});
+
+test('bank transfer instructions are private and references work in checkout and admin verification', async (t) => {
+  const base = 'https://thekejak.example';
+  const orderId = '20000000-0000-4000-8000-000000000001';
+  const owner = '10000000-0000-4000-8000-000000000001';
+  const other = '10000000-0000-4000-8000-000000000002';
+  const admin = '10000000-0000-4000-8000-000000000003';
+  const bank = {
+    bankName: 'Fixture Bank', accountName: 'Fixture business', accountNumber: '0000123456789',
+    branch: 'Fixture branch', routingNumber: '000000000',
+  };
+  const env = {
+    SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_SECRET_KEY: 'sb_secret_test', BANK_TRANSFER_DETAILS: JSON.stringify(bank),
+  };
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    assert.equal(url.origin, env.SUPABASE_URL);
+    const user = request.headers.get('Authorization')?.slice('Bearer '.length);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: user, is_anonymous: false });
+    if (url.pathname === '/rest/v1/orders') {
+      assert.equal(url.searchParams.get('id'), 'eq.' + orderId);
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + user);
+      assert.equal(url.searchParams.get('status'), 'eq.pending_payment');
+      return Response.json(user === owner ? [{ id: orderId }] : []);
+    }
+    if (url.pathname === '/rest/v1/rpc/is_storybook_admin') return Response.json(user === admin);
+    const body = await request.json() as Record<string, unknown>;
+    if (url.pathname === '/rest/v1/rpc/create_storybook_order') return Response.json(orderId);
+    if (url.pathname === '/rest/v1/rpc/claim_storybook_payment') {
+      assert.deepEqual(body, { p_user_id: owner, p_order_id: orderId, p_txid: 'BEFTN00987' });
+      return Response.json(null);
+    }
+    assert.equal(url.pathname, '/rest/v1/rpc/verify_storybook_payment');
+    assert.deepEqual(body, {
+      p_order_id: orderId, p_admin_id: admin, p_transaction_id: 'BEFTN00987', p_amount_bdt: 1490,
+    });
+    return Response.json(null);
+  });
+
+  const config = (settings = env) => worker.fetch(new Request(base + '/api/config'), settings);
+  const response = await config();
+  const publicBody = await response.text();
+  assert.deepEqual(JSON.parse(publicBody), {
+    supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY,
+    paymentUrl: null, merchantNumber: null, bankTransferEnabled: true, price: 1490,
+  });
+  assert.ok(!publicBody.includes(bank.accountNumber));
+
+  const post = (path: string, user: string, body: object = {}, settings = env) => worker.fetch(new Request(base + '/api/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: 'Bearer ' + user } : {}) },
+    body: JSON.stringify({ orderId, ...body }),
+  }), settings);
+  const checkout = { template: 'family', recipient: 'Test recipient', body: 'ব্যাংক পেমেন্টের নমুনা অর্ডার।' };
+  const invalid = { ...env, BANK_TRANSFER_DETAILS: JSON.stringify({ ...bank, routingNumber: 'bad' }) };
+  assert.equal((await post('orders', owner, checkout, invalid)).status, 503);
+  assert.equal((await post('orders', owner, checkout)).status, 200);
+  assert.equal((await post('payment-instructions', '')).status, 401);
+  assert.equal((await post('payment-instructions', other)).status, 404);
+  const instructions = await post('payment-instructions', owner);
+  assert.equal(instructions.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await instructions.json(), bank);
+  assert.equal((await post('payments', owner, { transactionId: 'beftn-00/987' })).status, 200);
+  assert.equal((await post('admin/verify-payment', owner, { transactionId: 'BEFTN00987', amount: 1490 })).status, 403);
+  assert.equal((await post('admin/verify-payment', admin, { transactionId: 'BEFTN 00-987', amount: 1490 })).status, 200);
 });

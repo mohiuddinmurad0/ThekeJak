@@ -21,7 +21,7 @@ The landing page and editable text preview work without external accounts. Local
 
 1. Run the two SQL files in [supabase/migrations](supabase/migrations) in filename order. Use a new ThekeJak project. They create the tables, three private buckets, RLS, and transactional RPCs. Keep the `private` schema out of the exposed API schemas.
 2. Enable [Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). Configure the Google OAuth callback from the Supabase dashboard. In Supabase Auth URL Configuration, allow the local and deployed application URLs used for `/checkout`, `/orders`, and `/admin`.
-3. Copy `.dev.vars.example` to `.dev.vars` and set the Supabase URL, publishable key, and server secret key. Store production values in Cloudflare Worker secrets. For payments, set `BKASH_PAYMENT_URL` to a bKash Business payment link or `BKASH_MERCHANT_NUMBER` to an active 11-digit bKash Merchant or Personal Retail Account number that customers can pay using bKash Payment. When both are configured, checkout shows the link. The public configuration endpoint includes the customer-facing payment settings and Supabase publishable key.
+3. Copy `.dev.vars.example` to `.dev.vars` and set the Supabase URL, publishable key, and server secret key. Store production values in Cloudflare Worker secrets. Set `BANK_TRANSFER_DETAILS` for direct bank transfer, `BKASH_PAYMENT_URL` for a bKash Business payment link, or `BKASH_MERCHANT_NUMBER` for an active 11-digit bKash Merchant or PRA number. Checkout uses the first valid option in that order.
 4. Sign into the app once as the intended admin. Add that confirmed account from Supabase SQL Editor.
 
 ```sql
@@ -40,6 +40,8 @@ Authenticate Wrangler, select the account you intend to use, and configure secre
 npm run deploy
 ```
 
+- Set `BANK_TRANSFER_DETAILS` to a JSON object with string fields `bankName`, `accountName`, `accountNumber`, `branch`, and `routingNumber`. Use a bank account authorized to receive business payments. The buyer sees these details on their signed-in pending order. The public configuration exposes only whether bank transfer is available.
+- For bank transfer, match the credited amount and receipt reference in the recipient bank account before approving the payment. The order also displays a short reference for the buyer to include in their transfer memo.
 - Open each of the three landing links from a phone. Try a written story and a short Bengali voice note. The first page is editable and carries into checkout.
 - Use two customer accounts and one admin on the deployed installation. Verify a test order of ৳1,490 against the amount and TrxID in the bKash Merchant app, business dashboard, or merchant payment notification. Collect five stories, publish the draft, request one revision, publish the updated draft, approve it, then publish and download the final PDF. Use one customer account to check that it cannot read the other's drafts or files.
 - The admin assembles the final book outside the app, then uploads the draft and final PDFs. Customer media goes directly to private Supabase Storage. Previews retain the picture and edited story in the browser until order material is uploaded.

@@ -33,5 +33,12 @@ export type Story = { order_id: string; position: number; title: string | null; 
 export type Asset = { id: string; order_id: string; story_position: number; kind: 'photo' | 'audio'; slot: number; caption: string | null; bucket_id: string; object_key: string };
 export type Book = { id: string; kind: 'draft' | 'final'; version_no: number; object_key: string };
 export type Payment = { transaction_id: string; verified_at: string | null; verified_amount_bdt: number | null };
+export type BankTransferDetails = {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
+  routingNumber: string;
+};
 export type Order = { id: string; template: Template; recipient_name: string; gift_from: string | null; amount_bdt: number; status: Status; revision_note: string | null; created_at: string };
 export type OrderDetail = Order & { stories: Story[]; assets: Asset[]; payments: Payment[]; book_versions: Book[] };

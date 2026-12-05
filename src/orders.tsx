@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BOOK_STORIES, statusText, templates, type Asset, type Order, type OrderDetail, type Story } from '../shared/book';
+import { BOOK_STORIES, statusText, templates, type Asset, type BankTransferDetails, type Order, type OrderDetail, type Story } from '../shared/book';
 import { api, clearDraft, loadDraft, message, money, openFile, type Config, type Draft } from './client';
 import { Alert } from './app';
 
@@ -127,6 +127,7 @@ export function OrderPage({ db, orderId, config, admin }: { db: SupabaseClient; 
   const [order, setOrder] = useState<OrderDetail>();
   const [draft, setDraft] = useState<Draft>();
   const [files, setFiles] = useState<Asset[]>([]);
+  const [bankAccount, setBankAccount] = useState<BankTransferDetails | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -138,14 +139,18 @@ export function OrderPage({ db, orderId, config, admin }: { db: SupabaseClient; 
     const { data, error } = await db.from('orders').select(detailColumns).eq('id', orderId).maybeSingle();
     if (error || !data) throw new Error('এই অর্ডারটি পাওয়া যায়নি।');
     const orderData = { ...data, payments: Array.isArray(data.payments) ? data.payments : data.payments ? [data.payments] : [] } as OrderDetail;
-    const available = await customerFiles(db, orderData.assets);
-    setOrder(orderData); setFiles(available);
+    const needsBankAccount = !admin && config.bankTransferEnabled && orderData.status === 'pending_payment';
+    const [available, account] = await Promise.all([
+      customerFiles(db, orderData.assets),
+      needsBankAccount ? api<BankTransferDetails>('payment-instructions', { orderId }, db) : null,
+    ]);
+    setOrder(orderData); setFiles(available); setBankAccount(account);
   }
 
   useEffect(() => {
     reload().catch(cause => setError(message(cause)));
     if (!admin) loadDraft(orderId).then(saved => setDraft(saved)).catch(() => {});
-  }, [db, orderId, admin]);
+  }, [db, orderId, admin, config.bankTransferEnabled]);
 
   async function action(path: string, values: object = {}) {
     setBusy(true); setError('');
@@ -156,6 +161,8 @@ export function OrderPage({ db, orderId, config, admin }: { db: SupabaseClient; 
 
   if (!order) return <section className="narrow panel">{error ? <Alert error={error} /> : <p role="status">অর্ডার খোলা হচ্ছে…</p>}</section>;
   const payment = order.payments[0];
+  const orderReference = order.id.slice(0, 8).toUpperCase();
+  const canSubmitPayment = bankAccount || config.paymentUrl || config.merchantNumber;
   const latest = order.book_versions.filter(book => book.kind === 'draft').sort((a, b) => b.version_no - a.version_no)[0];
   const final = order.book_versions.find(book => book.kind === 'final');
   const pdf = (key: string, name: string) => openFile(db, 'book-pdfs', key, name).catch(cause => setError(message(cause)));
@@ -189,26 +196,38 @@ export function OrderPage({ db, orderId, config, admin }: { db: SupabaseClient; 
           const values = new FormData(event.currentTarget);
           void action('admin/verify-payment', { transactionId: values.get('transactionId'), amount: Number(values.get('amount')) });
         }}>
-          <p>কাস্টমারের TrxID <strong>{payment.transaction_id}</strong></p>
-          <p>নিজের bKash Merchant অ্যাপ, ড্যাশবোর্ড বা পেমেন্ট পাওয়ার SMS-এ প্রাপ্ত টাকা ও TrxID মিলিয়ে দিন।</p>
-          <label>TrxID<input name="transactionId" required maxLength={40} /></label>
+          <p>কাস্টমারের পেমেন্ট রেফারেন্স <strong>{payment.transaction_id}</strong></p>
+          <p>প্রযোজ্য ব্যাংক স্টেটমেন্ট বা নিজের bKash পেমেন্ট রেকর্ডে জমা হওয়া টাকা ও রেফারেন্স মিলিয়ে দিন। অর্ডার রেফারেন্স <strong dir="ltr">{orderReference}</strong>।</p>
+          <label>পেমেন্ট রেফারেন্স বা TrxID<input name="transactionId" required maxLength={80} /></label>
           <label>প্রাপ্ত টাকা<input name="amount" type="number" min={1} required /></label>
           <button className="button primary" disabled={busy}>পেমেন্ট নিশ্চিত করুন</button>
-        </form> : <p>কাস্টমারের TrxID জমা দেওয়ার অপেক্ষা।</p>
+        </form> : <p>কাস্টমারের পেমেন্ট রেফারেন্স জমা দেওয়ার অপেক্ষা।</p>
           : <>
-            {config.paymentUrl ? <a className="button primary" href={config.paymentUrl} target="_blank" rel="noopener noreferrer">bKash-এ পেমেন্ট দিন ↗</a>
+            {bankAccount ? <>
+                <p>আপনার ব্যাংকের অ্যাপ থেকে নিচের অ্যাকাউন্টে <strong>{money(order.amount_bdt)}</strong> পাঠান। ট্রান্সফারের রেফারেন্স বা মন্তব্যে <strong dir="ltr">{orderReference}</strong> লিখুন।</p>
+                <ul>
+                  <li>ব্যাংক <strong>{bankAccount.bankName}</strong></li>
+                  <li>শাখা <strong>{bankAccount.branch}</strong></li>
+                  <li>অ্যাকাউন্টের নাম <strong>{bankAccount.accountName}</strong></li>
+                  <li>অ্যাকাউন্ট নম্বর <strong dir="ltr">{bankAccount.accountNumber}</strong></li>
+                  <li>রাউটিং নম্বর <strong dir="ltr">{bankAccount.routingNumber}</strong></li>
+                </ul>
+                <p>ট্রান্সফার শেষ হলে ব্যাংকের রসিদে দেওয়া ট্রানজ্যাকশন আইডি নিচে জমা দিন।</p>
+              </> : config.paymentUrl ? <a className="button primary" href={config.paymentUrl} target="_blank" rel="noopener noreferrer">bKash-এ পেমেন্ট দিন ↗</a>
               : config.merchantNumber ? <>
                 <p>bKash অ্যাপ থেকে <strong>Payment</strong> বা <strong>*247#</strong> থেকে <strong>Merchant Payment</strong> বেছে নিন।</p>
                 <p>মার্চেন্ট নম্বর <strong dir="ltr">{config.merchantNumber}</strong></p>
-                <p>প্রাপকের নাম মিলিয়ে নিন। রেফারেন্স চাইলে <strong dir="ltr">{order.id.slice(0, 8).toUpperCase()}</strong> দিন।</p>
-              </> : <p>bKash পেমেন্ট এখনো চালু হয়নি।</p>}
-            {payment && <p role="status">TrxID জমা হয়েছে। পেমেন্ট যাচাইয়ের পর গল্প যোগ করতে পারবেন।</p>}
-            {(config.paymentUrl || config.merchantNumber) && <form onSubmit={event => {
+                <p>প্রাপকের নাম মিলিয়ে নিন। রেফারেন্স চাইলে <strong dir="ltr">{orderReference}</strong> দিন।</p>
+              </> : <p>পেমেন্ট এখনো চালু হয়নি।</p>}
+            {payment && <p role="status">পেমেন্ট রেফারেন্স জমা হয়েছে। পেমেন্ট যাচাইয়ের পর গল্প যোগ করতে পারবেন।</p>}
+            {canSubmitPayment && <form onSubmit={event => {
               event.preventDefault(); const values = new FormData(event.currentTarget);
               void action('payments', { transactionId: values.get('transactionId') });
             }}>
-              <label>bKash ট্রানজ্যাকশন আইডি<input name="transactionId" required minLength={6} maxLength={40} defaultValue={payment?.transaction_id} autoCapitalize="characters" /></label>
-              <button className="button secondary" disabled={busy}>TrxID জমা দিন</button>
+              <label>{bankAccount ? 'ব্যাংকের ট্রানজ্যাকশন আইডি' : 'bKash ট্রানজ্যাকশন আইডি'}
+                <input name="transactionId" required minLength={6} maxLength={bankAccount ? 80 : 40} defaultValue={payment?.transaction_id} autoCapitalize="characters" />
+              </label>
+              <button className="button secondary" disabled={busy}>রেফারেন্স জমা দিন</button>
             </form>}
             <button type="button" className="text-link" onClick={() => reload().catch(cause => setError(message(cause)))}>স্ট্যাটাস আবার দেখুন</button>
           </>}

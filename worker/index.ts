@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { isTemplate, PRICE } from '../shared/book.ts';
+import { isTemplate, PRICE, type BankTransferDetails } from '../shared/book.ts';
 
 interface Env {
   SUPABASE_URL?: string;
@@ -7,6 +7,7 @@ interface Env {
   SUPABASE_SECRET_KEY?: string;
   BKASH_PAYMENT_URL?: string;
   BKASH_MERCHANT_NUMBER?: string;
+  BANK_TRANSFER_DETAILS?: string;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   PREVIEW_LIMIT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
 }
@@ -84,6 +85,29 @@ function paymentUrl(raw?: string) {
 function merchantNumber(raw?: string) {
   const number = raw?.trim();
   return number && /^01[3-9]\d{8}$/.test(number) ? number : null;
+}
+
+function bankTransferDetails(raw?: string): BankTransferDetails | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object') return null;
+    const details = value as Record<string, unknown>;
+    const bankName = text(details.bankName, 120, true);
+    const accountName = text(details.accountName, 120, true);
+    const accountNumber = text(details.accountNumber, 34, true);
+    const branch = text(details.branch, 120, true);
+    const routingNumber = text(details.routingNumber, 9, true);
+    if (!/^\d{4,34}$/.test(accountNumber) || !/^\d{9}$/.test(routingNumber)) return null;
+    return { bankName, accountName, accountNumber, branch, routingNumber };
+  } catch { return null; }
+}
+
+function paymentReference(value: unknown, allowSeparators: boolean) {
+  let reference = text(value, allowSeparators ? 80 : 40, true).toUpperCase();
+  if (allowSeparators) reference = reference.replace(/[ ./_-]/g, '');
+  if (!/^[A-Z0-9]{6,40}$/.test(reference)) throw new PublicError('সঠিক পেমেন্ট রেফারেন্স বা ট্রানজ্যাকশন আইডি দিন।');
+  return reference;
 }
 
 function getText(result: unknown, key: string) {
@@ -169,7 +193,15 @@ async function mutate(request: Request, env: Env, path: string) {
   };
   const orderId = id(input.orderId);
   const actor = { p_user_id: userId, p_order_id: orderId };
-  const acceptsPayment = paymentUrl(env.BKASH_PAYMENT_URL) || merchantNumber(env.BKASH_MERCHANT_NUMBER);
+  const bankAccount = bankTransferDetails(env.BANK_TRANSFER_DETAILS);
+  const acceptsPayment = bankAccount || paymentUrl(env.BKASH_PAYMENT_URL) || merchantNumber(env.BKASH_MERCHANT_NUMBER);
+  if (path === '/api/payment-instructions') {
+    if (!bankAccount) throw new PublicError('ব্যাংক ট্রান্সফার এখনো চালু হয়নি।', 503);
+    const { data, error } = await sessionDb.from('orders').select('id').eq('id', orderId)
+      .eq('user_id', userId).eq('status', 'pending_payment').maybeSingle();
+    if (error || !data) throw new PublicError('পেমেন্টের জন্য এই অর্ডারটি পাওয়া যায়নি।', 404);
+    return response(bankAccount);
+  }
   if (path === '/api/orders') {
     if (!isTemplate(input.template)) throw new PublicError('একটি টেমপ্লেট বাছুন।');
     if (!acceptsPayment) throw new PublicError('পেমেন্ট চালু হলে অর্ডার নেওয়া যাবে।', 503);
@@ -181,9 +213,7 @@ async function mutate(request: Request, env: Env, path: string) {
   }
   if (path === '/api/payments') {
     if (!acceptsPayment) throw new PublicError('পেমেন্ট এখনো চালু হয়নি।', 503);
-    const trx = text(input.transactionId, 40, true).toUpperCase();
-    if (!/^[A-Z0-9]{6,40}$/.test(trx)) throw new PublicError('সঠিক bKash ট্রানজ্যাকশন আইডি দিন।');
-    return call('claim_storybook_payment', { ...actor, p_txid: trx });
+    return call('claim_storybook_payment', { ...actor, p_txid: paymentReference(input.transactionId, Boolean(bankAccount)) });
   }
   if (path === '/api/stories') return call('save_storybook_story', {
     ...actor, p_position: integer(input.position, 1, 5), p_title: text(input.title, 160) || null,
@@ -202,7 +232,7 @@ async function mutate(request: Request, env: Env, path: string) {
   const { data: admin, error } = await sessionDb.rpc('is_storybook_admin');
   if (error || admin !== true) throw new PublicError('Admin-এর অনুমতি প্রয়োজন।', 403);
   if (path === '/api/admin/verify-payment') return call('verify_storybook_payment', {
-    p_order_id: orderId, p_admin_id: userId, p_transaction_id: text(input.transactionId, 40, true),
+    p_order_id: orderId, p_admin_id: userId, p_transaction_id: paymentReference(input.transactionId, true),
     p_amount_bdt: integer(input.amount, 1, 100_000),
   });
   if (path === '/api/admin/publish') {
@@ -223,6 +253,7 @@ export default {
           supabaseKey: configured ? env.SUPABASE_PUBLISHABLE_KEY : null,
           paymentUrl: configured ? paymentUrl(env.BKASH_PAYMENT_URL) : null,
           merchantNumber: configured ? merchantNumber(env.BKASH_MERCHANT_NUMBER) : null,
+          bankTransferEnabled: configured && Boolean(bankTransferDetails(env.BANK_TRANSFER_DETAILS)),
           price: PRICE,
         });
       }
