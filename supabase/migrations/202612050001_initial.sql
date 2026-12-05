@@ -10,6 +10,7 @@ create table private.storybook_admins (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
 
+alter table private.storybook_admins enable row level security;
 revoke all on private.storybook_admins from public, anon, authenticated;
 grant usage on schema private to authenticated, service_role;
 grant select on private.storybook_admins to service_role;

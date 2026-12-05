@@ -9,7 +9,7 @@
 - [x] Verify the database rules, Worker API, and all three previews locally.
 - [x] Push the MVP branch to GitHub.
 - [x] Create the ThekeJak organization on Supabase Free.
-- [ ] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
+- [x] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
 - [ ] Enable Google OAuth and confirm customer and admin sign-in.
 - [ ] Authorize the Cloudflare deployment and deploy the Worker on the Free plan.
 - [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
