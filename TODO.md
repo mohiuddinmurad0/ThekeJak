@@ -17,6 +17,6 @@
 - [x] Configure the production site URL and exact Google sign-in return paths in Supabase.
 - [x] Configure the ThekeJak Google OAuth client and verify the live testing account can sign in, reload, and reach its order list.
 - [x] Publish the [privacy policy](https://thekejak.murad-stepup.workers.dev/privacy.html), verify the Google OAuth branding, and move sign-in to Production. Verify the live Google redirect with a fresh session.
-- [ ] Verify admin sign-in and access to the admin order queue.
+- [x] Verify the owner’s Google session can open the live admin panel and load the order queue.
 - [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
 - [ ] Prepare to launch the first Reel.
