@@ -19,7 +19,6 @@ export function Shell({ children, session }: { children: React.ReactNode; sessio
       </nav>
     </header>
     <main>{children}</main>
-    <footer className="footer"><a href="/" className="footer-name">থেকে যাক</a><span>ছবি আর কথায় আপনার স্মৃতির বই।</span></footer>
   </>;
 }
 
