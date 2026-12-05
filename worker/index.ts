@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { isTemplate, PRICE, type BankTransferDetails } from '../shared/book.ts';
 
 interface Env {
+  ASSETS?: Fetcher;
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
@@ -245,6 +246,14 @@ async function mutate(request: Request, env: Env, path: string) {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
+    if (url.hostname === 'thekejak.murad-stepup.workers.dev' && !url.pathname.startsWith('/api/') &&
+      (request.method === 'GET' || request.method === 'HEAD')) {
+      url.hostname = 'thekejak.pages.dev';
+      url.protocol = 'https:';
+      for (const key of ['code', 'state', 'error', 'error_code', 'error_description']) url.searchParams.delete(key);
+      return Response.redirect(url.href, 302);
+    }
+    if (!url.pathname.startsWith('/api/') && env.ASSETS) return env.ASSETS.fetch(request);
     try {
       if (url.pathname === '/api/config' && request.method === 'GET') {
         const configured = Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && env.SUPABASE_SECRET_KEY);

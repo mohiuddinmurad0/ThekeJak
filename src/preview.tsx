@@ -33,6 +33,8 @@ export function Preview({ template }: { template: Template }) {
   const stream = useRef<MediaStream>(null);
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const mounted = useRef(true);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -102,10 +104,21 @@ export function Preview({ template }: { template: Template }) {
         template, story: mode === 'text' ? story : undefined, audio: mode === 'audio' && audio ? await asBase64(audio) : undefined,
       });
       setOutput(result.story);
+      revealPreview();
     } catch (cause) {
-      if (mode === 'text' && story.trim()) setOutput(story.trim());
-      else setError(message(cause));
+      if (mode === 'text' && story.trim()) {
+        setOutput(story.trim());
+        revealPreview();
+      } else setError(message(cause));
     } finally { setBusy(false); }
+  }
+
+  function revealPreview() {
+    const heading = previewHeading.current;
+    if (heading && window.matchMedia('(max-width: 820px)').matches) {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
   }
 
   async function checkout() {
@@ -121,6 +134,10 @@ export function Preview({ template }: { template: Template }) {
   }
 
   return <section className="content create">
+    <div className="workspace-heading">
+      <a className="text-link" href="/#templates">← সব টেমপ্লেট</a>
+      <h1>আপনার প্রথম পাতা</h1>
+    </div>
     <nav className="template-tabs" aria-label="বইয়ের টেমপ্লেট">{templateKeys.map(key => {
       const next = new URLSearchParams();
       if (campaign) next.set('utm_campaign', campaign);
@@ -128,27 +145,37 @@ export function Preview({ template }: { template: Template }) {
     })}</nav>
     <div className="workspace-grid">
       <div className="panel editor">
-        <h1>{style.prompts[0]}</h1>
-        <p>আপনার উত্তর আর একটি ছবি দিয়ে প্রথম পাতাটি বানান।</p>
+        <h2>{style.prompts[0]}</h2>
+        <p>আপনার মতো করে গল্পটি বলুন। একটি ছবি যোগ করতে পারেন।</p>
         {restored && <button className="text-link" type="button" disabled={busy || recording} onClick={() => {
           setRestored(false); setDraftId(crypto.randomUUID()); setTitle(style.cover);
           setStory(''); setOutput(''); setPhoto(undefined); setAudio(undefined); setError(''); setMode('text');
+          if (photoInput.current) photoInput.current.value = '';
         }}>নতুন গল্প শুরু করুন</button>}
         <label className="upload">ছবি যোগ করুন <span>ঐচ্ছিক · সর্বোচ্চ ২ MiB</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+          <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
             const file = event.target.files?.[0];
             setError('');
-            if (file && file.size > 2 * 1024 * 1024) { setError('২ MiB-এর মধ্যে একটি ছবি দিন।'); return; }
+            if (file && (file.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+              setError('২ MiB-এর মধ্যে JPG, PNG বা WebP ছবি দিন।');
+              event.target.value = '';
+              setPhoto(undefined);
+              return;
+            }
             setPhoto(file);
           }} />
         </label>
+        {photo && <button className="text-link" type="button" onClick={() => {
+          setPhoto(undefined);
+          if (photoInput.current) photoInput.current.value = '';
+        }}>ছবি সরান</button>}
         <fieldset className="mode"><legend>গল্প কীভাবে দেবেন?</legend>
           <button type="button" aria-pressed={mode === 'text'} disabled={recording} onClick={() => setMode('text')}>লিখে</button>
           <button type="button" aria-pressed={mode === 'audio'} onClick={() => setMode('audio')}>ভয়েসে</button>
         </fieldset>
         {mode === 'text' ? <label>আপনার গল্প<textarea rows={6} maxLength={8000} value={story} onChange={e => setStory(e.target.value)} placeholder="ছবিটা তোলা হয়েছিল আমাদের গ্রামের বাড়িতে…" /></label>
           : <div>
-            <button className="button secondary" type="button" onClick={record} disabled={busy}>{recording ? 'রেকর্ডিং শেষ করুন' : 'ভয়েস রেকর্ড করুন'}</button>
+            <button className="button secondary record-button" type="button" onClick={record} disabled={busy}>{recording ? 'রেকর্ডিং শেষ করুন' : 'ভয়েস রেকর্ড করুন'}</button>
             <label className="upload">অথবা অডিও আপলোড করুন <span>৬০ সেকেন্ডের ক্লিপ · সর্বোচ্চ ২ MiB</span>
               <input type="file" accept="audio/*,.m4a,.webm" disabled={recording} onChange={e => {
                 const file = e.target.files?.[0]; setError('');
@@ -159,23 +186,28 @@ export function Preview({ template }: { template: Template }) {
             {audio && <p role="status">অডিও প্রস্তুত।</p>}
           </div>}
         <Alert error={error} />
-        <button className="button primary" type="button" onClick={generate} disabled={busy || recording}>
-          {busy ? 'অপেক্ষা করুন…' : 'এক পাতা বানান'} <span aria-hidden="true">→</span>
+        <button className="button primary preview-submit" type="button" onClick={generate} disabled={busy || recording || !(mode === 'text' ? story.trim() : audio)}>
+          {busy ? 'অপেক্ষা করুন…' : output ? 'প্রিভিউ আবার বানান' : 'প্রিভিউ বানান'} <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div className="preview-side" aria-live="polite">
-        <h2>পাতার প্রিভিউ</h2>
-        <article className={'book-preview ' + style.mood}>
-          {photoUrl && <img src={photoUrl} alt="আপনার গল্পের জন্য নির্বাচিত ছবি" />}
-          <h3>{title || style.cover}</h3>
-          <p>{output || 'আপনার গল্প এখানে দেখা যাবে।'}</p>
-        </article>
+      <section className="preview-side" aria-labelledby="page-preview-title">
+        <h2 id="page-preview-title" ref={previewHeading} tabIndex={-1}>পাতার প্রিভিউ</h2>
+        <div className="preview-stage">
+          <article className={'book-preview ' + style.mood}>
+            {photoUrl && <img src={photoUrl} alt="আপনার গল্পের জন্য নির্বাচিত ছবি" />}
+            <h3>{title || style.cover}</h3>
+            <p>{output || 'প্রিভিউ বানালে আপনার গল্প এখানে দেখা যাবে।'}</p>
+          </article>
+        </div>
         {output && <div className="preview-actions">
-          <label>পাতার শিরোনাম<input value={title} maxLength={160} onChange={e => setTitle(e.target.value)} /></label>
-          <label>গল্প সম্পাদনা করুন<textarea value={output} rows={4} maxLength={8000} onChange={e => setOutput(e.target.value)} /></label>
-          <button className="button primary" type="button" disabled={busy || !output.trim()} onClick={checkout}>পুরো বই বানান <span aria-hidden="true">→</span></button>
+          <details className="preview-edit">
+            <summary>লেখা ও শিরোনাম সম্পাদনা</summary>
+            <label>পাতার শিরোনাম<input value={title} maxLength={160} onChange={e => setTitle(e.target.value)} /></label>
+            <label>গল্প সম্পাদনা করুন<textarea value={output} rows={4} maxLength={8000} onChange={e => setOutput(e.target.value)} /></label>
+          </details>
+          <button className="button primary" type="button" disabled={busy || recording || !output.trim()} onClick={checkout}>পুরো বই বানান <span aria-hidden="true">→</span></button>
         </div>}
-      </div>
+      </section>
     </div>
   </section>;
 }

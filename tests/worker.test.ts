@@ -11,6 +11,12 @@ function preview(body: object, origin = 'https://thekejak.example') {
   });
 }
 
+test('old storefront links redirect to Pages without carrying an OAuth code', async () => {
+  const result = await worker.fetch(new Request('https://thekejak.murad-stepup.workers.dev/create/family?utm_campaign=family_reel_01&code=old-session'), {});
+  assert.equal(result.status, 302);
+  assert.equal(result.headers.get('location'), 'https://thekejak.pages.dev/create/family?utm_campaign=family_reel_01');
+});
+
 test('each template has one free prompt and four additional prompts', () => {
   assert.deepEqual(templateKeys, ['family', 'anniversary', 'farewell']);
   for (const key of templateKeys) assert.equal(templates[key].prompts.length, 5);

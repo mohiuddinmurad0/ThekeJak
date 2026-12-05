@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "npm run build && node pages/package.mjs",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs"

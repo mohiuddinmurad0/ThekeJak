@@ -11,12 +11,13 @@
 - [x] Create the ThekeJak organization on Supabase Free.
 - [x] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
 - [x] Authorize the Cloudflare deployment and deploy the Worker on the Free plan.
-- [x] Check the [public landing page](https://thekejak.murad-stepup.workers.dev), API, and all three text previews.
+- [x] Check the [public landing page](https://thekejak.pages.dev), API, and all three text previews.
 - [x] Verify live speech-to-text with a short Bengali sample.
 - [x] Connect the Supabase project to the live Cloudflare Worker using an encrypted server key.
 - [x] Configure the production site URL and exact Google sign-in return paths in Supabase.
 - [x] Configure the ThekeJak Google OAuth client and verify the live testing account can sign in, reload, and reach its order list.
-- [x] Publish the [privacy policy](https://thekejak.murad-stepup.workers.dev/privacy.html), verify the Google OAuth branding, and move sign-in to Production. Verify the live Google redirect with a fresh session.
+- [x] Publish the [privacy policy](https://thekejak.pages.dev/privacy.html), verify the Google OAuth branding, and move sign-in to Production. Verify the live Google redirect with a fresh session.
+- [x] Redesign the storefront and editor, install the new app mark and favicon, and verify Google sign-in and admin access on the free Pages hostname.
 - [x] Verify the owner’s Google session can open the live admin panel and load the order queue.
 - [ ] Configure the receiving account for direct bank transfer or bKash, then verify a live test order through final PDF delivery.
 - [ ] Prepare to launch the first Reel.

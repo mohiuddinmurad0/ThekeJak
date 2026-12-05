@@ -34,6 +34,8 @@ on conflict (user_id) do nothing;
 
 ## Publish and verify
 
+The public site runs at [thekejak.pages.dev](https://thekejak.pages.dev). The Pages project serves the frontend and uses its production `THEKEJAK` service binding to call the `thekejak` Worker for the API. Run `npm run build:pages` and upload the contents of `dist/pages` to the existing Pages project as a ZIP. Keep `_worker.js` at the archive root.
+
 Authenticate Wrangler, select the account you intend to use, and configure secrets with `npx wrangler secret put NAME`. The dotfiles for local secrets are ignored by Git.
 
 ```sh

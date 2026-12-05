@@ -11,37 +11,54 @@ export function Alert({ error }: { error: string }) {
 
 export function Shell({ children, session }: { children: React.ReactNode; session?: Session | null }) {
   return <>
+    <a className="skip-link" href="#main-content">মূল অংশে যান</a>
     <header className="header">
-      <a href="/" className="wordmark"><img src="/icon.png" alt="" /> থেকে যাক <span lang="en">ThekeJak</span></a>
-      <nav aria-label="মূল নেভিগেশন">
-        <a href="/#templates">টেমপ্লেট</a>
-        <a href="/orders">{session ? 'আমার বই' : 'সাইন ইন'}</a>
-      </nav>
+      <div className="content header-inner">
+        <a href="/" className="wordmark"><img src="/icon.png" width="40" height="40" alt="" /> থেকে যাক</a>
+        <nav aria-label="মূল নেভিগেশন">
+          <a href="/#templates">টেমপ্লেট</a>
+          <a className="nav-account" href="/orders">{session ? 'আমার বই' : 'সাইন ইন'}</a>
+        </nav>
+      </div>
     </header>
-    <main>{children}</main>
+    <main id="main-content" tabIndex={-1}>{children}</main>
   </>;
 }
 
 function Landing() {
   return <>
-    <div className="hero content">
+    <section className="hero content" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <h1>কিছু মুহূর্ত<br />বই হয়ে <em>থাকুক।</em></h1>
-        <p>একটা ছবি আর আপনার নিজের কথা। সেখান থেকেই শুরু হোক পরিবার, ভালোবাসা বা বিদায়ের গল্প।</p>
-        <a className="button primary" href="#templates">এক পাতা ফ্রি বানান <span aria-hidden="true">→</span></a>
+        <p className="hero-kicker">ছবি আর গল্প দিয়ে তৈরি ব্যক্তিগত বই</p>
+        <h1 id="hero-title">স্মৃতি থাকুক<br /><em>বইয়ের পাতায়।</em></h1>
+        <p className="hero-description">প্রিয় মানুষের জন্য ছবি, লেখা বা বাংলা ভয়েস থেকে বানান স্মৃতির বই। প্রথম পাতাটি ফ্রি বানিয়ে দেখে নিন।</p>
+        <div className="hero-actions">
+          <a className="button primary" href="#templates">প্রথম পাতা বানান <span aria-hidden="true">→</span></a>
+          <a className="text-link" href="#how-it-works">কীভাবে কাজ করে</a>
+        </div>
       </div>
-      <figure className="hero-photo"><img src="/storybook-hero.jpg" fetchPriority="high" alt="পুরোনো পারিবারিক ছবি দিয়ে সাজানো লাল মলাটের একটি নমুনা বই" /></figure>
-    </div>
+      <figure className="hero-photo">
+        <img src="/storybook-hero.jpg" width="1200" height="800" fetchPriority="high" alt="পুরোনো পারিবারিক ছবি দিয়ে সাজানো লাল মলাটের একটি নমুনা বই" />
+        <figcaption>পারিবারিক স্মৃতির বইয়ের নমুনা</figcaption>
+      </figure>
+    </section>
     <section className="content templates" id="templates" aria-labelledby="templates-title">
-      <div className="section-title"><h2 id="templates-title">কোন গল্পটা রেখে যাবেন?</h2><p>একটা উপলক্ষ বেছে প্রথম পাতা বানান।</p></div>
+      <div className="section-title"><h2 id="templates-title">উপলক্ষ বেছে শুরু করুন</h2><p>প্রতিটি টেমপ্লেটের প্রথম পাতা ফ্রি।</p></div>
       <div className="template-grid">{templateKeys.map((key) => {
         const item = templates[key];
         return <a key={key} className={'template-card ' + item.mood} href={'/create/' + key}>
-          <div className="mini-book" aria-hidden="true"><span>{item.cover}</span></div>
-          <div><h3>{item.name}</h3><p>{item.detail}</p></div>
-          <span className="card-arrow" aria-hidden="true">→</span>
+          <div className="template-art" aria-hidden="true"><div className="mini-book"><span>{item.cover}</span></div></div>
+          <div className="template-copy"><div><h3>{item.name}</h3><p>{item.detail}</p></div><span className="card-arrow" aria-hidden="true">→</span></div>
         </a>;
       })}</div>
+    </section>
+    <section className="content how" id="how-it-works" aria-labelledby="how-title">
+      <div className="section-title"><h2 id="how-title">এক পাতা থেকে পুরো বই</h2></div>
+      <ol className="how-steps">
+        <li><h3>গল্প দিন</h3><p>টেমপ্লেট বেছে লিখুন বা বাংলা ভয়েস দিন। ছবি যোগ করতে পারেন।</p></li>
+        <li><h3>প্রথম পাতা দেখুন</h3><p>প্রিভিউ তৈরি হলে লেখা ও শিরোনাম নিজের মতো ঠিক করুন।</p></li>
+        <li><h3>PDF বই নিন</h3><p>পুরো বইয়ে ৫টা গল্প, সর্বোচ্চ ১০টা ছবি ও একবার সংশোধন পাবেন।</p></li>
+      </ol>
     </section>
   </>;
 }
@@ -56,7 +73,8 @@ async function signIn(db: SupabaseClient, next: string) {
 function SignIn({ db, next }: { db: SupabaseClient | null; next: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  return <section className="narrow panel">
+  return <section className="narrow panel sign-in-card">
+    <img src="/icon.png" width="56" height="56" alt="" />
     <h1>আপনার বই</h1>
     <p>অর্ডার, খসড়া ও ফাইনাল বই দেখতে Google দিয়ে সাইন ইন করুন।</p>
     <Alert error={error} />
@@ -75,11 +93,14 @@ function Checkout({ db, session, config }: { db: SupabaseClient | null; session:
   useEffect(() => { loadDraft().then(value => setDraft(value ?? null)).catch(() => setDraft(null)); }, []);
   if (draft === undefined) return <p role="status" className="narrow">প্রিভিউ খোলা হচ্ছে…</p>;
   if (!draft?.body) return <section className="narrow panel"><h1>আগে একটি পাতা বানান</h1><a className="button primary" href="/#templates">টেমপ্লেট দেখুন</a></section>;
-  return <section className="narrow panel">
+  return <section className="narrow panel checkout-card">
     <a href={'/create/' + draft.template} className="text-link">← প্রিভিউয়ে ফিরুন</a>
     <h1>পুরো বই অর্ডার করুন</h1>
-    <p className="price">{money(config.price)} <span>ডিজিটাল PDF</span></p>
-    <p>৫টা গল্প, ১০টা পর্যন্ত ছবি, একটি কভার ও একবার সংশোধন।</p>
+    <div className="checkout-summary">
+      <p>{templates[draft.template].name} <span>·</span> {draft.title || templates[draft.template].cover}</p>
+      <p className="price">{money(config.price)} <span>ডিজিটাল PDF</span></p>
+      <p>৫টা গল্প, ১০টা পর্যন্ত ছবি, একটি কভার ও একবার সংশোধন।</p>
+    </div>
     <Alert error={error} />
     {db && (config.bankTransferEnabled || config.paymentUrl || config.merchantNumber) ? session ? <form onSubmit={async (event) => {
       event.preventDefault(); setBusy(true); setError('');
