@@ -15,6 +15,8 @@
 - [x] Verify live speech-to-text with a short Bengali sample.
 - [x] Connect the Supabase project to the live Cloudflare Worker using an encrypted server key.
 - [x] Configure the production site URL and exact Google sign-in return paths in Supabase.
-- [ ] Configure the ThekeJak Google OAuth client and enable the provider. Verify customer and admin sign-in and signed-in order access.
+- [x] Configure the ThekeJak Google OAuth client and verify the live testing account can sign in, reload, and reach its order list.
+- [ ] Complete Google OAuth branding and publish the app for customers.
+- [ ] Verify admin sign-in and access to the admin order queue.
 - [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
 - [ ] Prepare to launch the first Reel.
