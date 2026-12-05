@@ -10,10 +10,11 @@
 - [x] Push the MVP branch to GitHub.
 - [x] Create the ThekeJak organization on Supabase Free.
 - [x] Provision the Free Supabase project, run the SQL migrations, and verify private buckets.
-- [ ] Enable Google OAuth and confirm customer and admin sign-in.
 - [x] Authorize the Cloudflare deployment and deploy the Worker on the Free plan.
 - [x] Check the [public landing page](https://thekejak.murad-stepup.workers.dev), API, and all three text previews.
 - [x] Verify live speech-to-text with a short Bengali sample.
-- [ ] Connect the Supabase project to the live Cloudflare Worker.
+- [x] Connect the Supabase project to the live Cloudflare Worker using an encrypted server key.
+- [x] Configure the production site URL and exact Google sign-in return paths in Supabase.
+- [ ] Configure the ThekeJak Google OAuth client and enable the provider. Verify customer and admin sign-in and signed-in order access.
 - [ ] Connect the bKash payment link and verify a test order through final PDF delivery.
 - [ ] Prepare to launch the first Reel.
